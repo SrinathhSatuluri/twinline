@@ -1,0 +1,10 @@
+# MSAN suppressions for TwinLine.
+#
+# Policy: this file starts empty and should stay that way. An entry is
+# allowed only for a confirmed false positive or a bug in third-party code,
+# and must sit under a comment linking the issue that explains it, e.g.
+#
+#   # https://github.com/<owner>/<repo>/issues/<n>: <one-line reason>
+#   <suppression>
+#
+# CI fails a pull request that adds an entry without such a comment.
