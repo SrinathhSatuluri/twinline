@@ -29,3 +29,6 @@ include(TwlSanitizers)
 include(TwlTesting)
 
 add_subdirectory(src)
+if(TWL_BUILD_FUZZERS)
+    add_subdirectory(fuzz)
+endif()
