@@ -1,0 +1,92 @@
+# Pull-request CI: the "pr" tier of the verification matrix.
+# Every row is a CMake preset in CMakePresets.json, so a red
+# job here can be reproduced locally with the same preset name.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CTEST_PARALLEL_LEVEL: 4
+
+jobs:
+  build-test:
+    name: ${{ matrix.preset }} / ${{ matrix.compiler }} / C++${{ matrix.std }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        preset: [debug, asan-ubsan, tsan, release]
+        std: [20]
+        include:
+          - {compiler: gcc, preset: debug, std: 23}
+          - {compiler: clang, preset: debug, std: 23}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang-18 libclang-rt-18-dev python3-pytest
+      - name: Select compiler
+        run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then
+            echo "CC=clang-18" >> "$GITHUB_ENV"; echo "CXX=clang++-18" >> "$GITHUB_ENV"
+          else
+            echo "CC=gcc" >> "$GITHUB_ENV"; echo "CXX=g++" >> "$GITHUB_ENV"
+          fi
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  fuzz:
+    name: fuzz (60 s)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/clang++-18 /usr/local/bin/clang++
+      - run: cmake --preset fuzz && cmake --build --preset fuzz
+      - name: Replay corpus
+        run: ctest --preset fuzz
+      - name: Fuzz
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpus"
+          build/fuzz/fuzz/twl_moldparser.fuzz -max_total_time=60 \
+            -artifact_prefix="$RUNNER_TEMP/" "$RUNNER_TEMP/corpus" fuzz/corpus/twl_moldparser
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: ${{ runner.temp }}/crash-*
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang-18 clang-format-18 clang-tidy-18 python3-pytest
+      - name: Suppression policy
+        run: python3 scripts/check_suppressions.py
+      - name: clang-format
+        run: find src apps fuzz \( -name '*.h' -o -name '*.cpp' \) -print0 |
+             xargs -0 clang-format-18 --dry-run -Werror
+      - name: clang-tidy
+        run: |
+          CC=clang-18 CXX=clang++-18 cmake --preset debug
+          cmake --build --preset debug
+          find src apps fuzz -name '*.cpp' -print0 | xargs -0 clang-tidy-18 -p build/debug --quiet

@@ -1,0 +1,71 @@
+# Nightly CI: the slow tier. MemorySanitizer with an instrumented
+# libc++, long fuzzing, coverage and the nightly integration tests.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  msan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build sanitizer image (Clang 18 + MSan-instrumented libc++ 19)
+        run: docker build -f docker/sanitizers/Dockerfile -t twinline-sanitizers .
+      - name: Run MSan
+        run: docker run --rm -v "$PWD:/src" twinline-sanitizers msan
+
+  fuzz:
+    name: fuzz (30 min)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/clang++-18 /usr/local/bin/clang++
+      - run: cmake --preset fuzz && cmake --build --preset fuzz
+      - run: |
+          mkdir -p "$RUNNER_TEMP/corpus"
+          build/fuzz/fuzz/twl_moldparser.fuzz -max_total_time=1800 -fork=2 \
+            -artifact_prefix="$RUNNER_TEMP/" "$RUNNER_TEMP/corpus" fuzz/corpus/twl_moldparser
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-nightly
+          path: |
+            ${{ runner.temp }}/corpus
+            ${{ runner.temp }}/crash-*
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang-18 llvm-18 libclang-rt-18-dev python3-pytest
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/clang++-18 /usr/local/bin/clang++
+      - run: cmake --preset coverage && cmake --build --preset coverage && ctest --preset coverage
+      - run: scripts/coverage_report.sh
+        env:
+          LLVM_PROFDATA: llvm-profdata-18
+          LLVM_COV: llvm-cov-18
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build/coverage/coverage/html
+
+  integration-nightly:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build python3-pytest
+      - run: cmake --preset release && cmake --build --preset release
+      - run: ctest --preset nightly
