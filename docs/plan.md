@@ -179,7 +179,7 @@ Sanitizers, fuzzers and test harnesses go in from the first commit, not at the e
 - a performance regression gate based on instruction and allocation counts;
 - measurement methodology for tail latency (coordinated omission, randomized setups, confidence intervals).
 
-**Sources for this table:** the BlazingMQ repository files named above (tier 2: official project code and documentation). John Lakos, *Large-Scale C++ Software Design* (1996) and *Large-Scale C++ Volume I: Process and Architecture* (2019) for the component and test-driver discipline. The C++17 `std::pmr` allocator model grew out of Bloomberg's allocator work (Pablo Halpern's polymorphic-allocator proposals). Newcombe et al., CACM 2015, for TLA+ in industry. I didn't re-check the books or the CACM paper by search this session.
+**Sources for this table:** the BlazingMQ repository files named above (tier 2: official project code and documentation). John Lakos, *Large-Scale C++ Software Design* (1996) and *Large-Scale C++ Volume I: Process and Architecture* (2019) for the component and test-driver discipline. The C++17 `std::pmr` allocator model grew out of Bloomberg's allocator work (Pablo Halpern's polymorphic-allocator proposals). Newcombe et al., CACM 2015, for TLA+ in industry. The books and the CACM paper were not re-checked against a live source.
 
 ### Build matrix (CMake presets, run in CI on GCC and Clang)
 
