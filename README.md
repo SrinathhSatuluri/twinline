@@ -4,7 +4,8 @@ An A/B line handler for NASDAQ ITCH over MoldUDP64, built to answer one
 question: **what does losslessness cost?**
 
 Milestone 0: the verification harness, the packet parser and a receiver.
-The full plan is in [`docs/plan.md`](docs/plan.md).
+The plan is in [`docs/plan.md`](docs/plan.md); the reading list behind it is in
+[`docs/research.md`](docs/research.md).
 
 ```bash
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
