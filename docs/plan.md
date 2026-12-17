@@ -150,7 +150,7 @@ A live dashboard, a snapshot server, broadcast fan-out to many consumers, PTP as
 
 ## Verification toolchain
 
-Sanitizers, fuzzers and test harnesses go in from the first commit, not at the end. The design follows BlazingMQ's test harness (next subsection). Both plans now start with a milestone 0 that sets this up before any feature code. The tools below are standard, and each comes from a Tier 1 paper or the tool's official documentation.
+Sanitizers, fuzzers and test harnesses go in from the first commit, not at the end. The design follows BlazingMQ's test harness (next subsection). The plan starts with a milestone 0 that sets this up before any feature code. The tools below are standard, and each comes from a Tier 1 paper or the tool's official documentation.
 
 ### Modelled on BlazingMQ's test harness (its design paradigms, not its code)
 
